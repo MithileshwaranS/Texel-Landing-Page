@@ -202,12 +202,20 @@ function loomBand() {
 }
 
 // Design generation sample: same repeat and weight logic as the design sheets.
-const INK = { Navy: NAVY, Ivory: "#F6F5EF", Lime: LIME };
+// Each stripe points at a colour slot (0, 1, 2); a colourway fills all three slots at once.
+const COLOURWAYS = [
+  { name: "Navy and lime", short: "Navy", inks: [["Navy", NAVY], ["Ivory", "#F6F5EF"], ["Lime", LIME]] },
+  { name: "Indigo and sky", short: "Indigo", inks: [["Indigo", "#26335E"], ["White", "#FBFBF8"], ["Sky", "#7FA9D1"]] },
+  { name: "Maroon and mustard", short: "Maroon", inks: [["Maroon", "#6E1E2A"], ["Cream", "#F2E7D0"], ["Mustard", "#D7A21E"]] },
+  { name: "Forest and rust", short: "Forest", inks: [["Forest", "#2D5A43"], ["Sand", "#E5D9BD"], ["Rust", "#B4532A"]] },
+];
+let colourway = 0;
+const ink = (slot) => COLOURWAYS[colourway].inks[slot];
 const DESIGN = {
   width: 58,
   constant: 1.45,
-  warp: { set: 96, hanks: 0.00756, bands: [["Navy", 40], ["Ivory", 12], ["Lime", 6], ["Ivory", 12]] },
-  weft: { set: 72, hanks: 0.01134, bands: [["Navy", 32], ["Ivory", 10], ["Lime", 6], ["Ivory", 10]] },
+  warp: { set: 96, hanks: 0.00756, bands: [[0, 40], [1, 12], [2, 6], [1, 12]] },
+  weft: { set: 72, hanks: 0.01134, bands: [[0, 32], [1, 10], [2, 6], [1, 10]] },
 };
 const orderLength = $("order-length");
 const canvas = $("check");
@@ -222,39 +230,33 @@ function breakup(side) {
   const repeat = Math.floor(target / sum);
   const left = target - repeat * sum;
   let remaining = left;
-  side.bands.forEach(([name, t]) => {
+  side.bands.forEach(([slot, t]) => {
     const take = Math.min(t, remaining);
     remaining -= take;
-    counts.set(name, (counts.get(name) || 0) + t * repeat + take);
+    counts.set(slot, (counts.get(slot) || 0) + t * repeat + take);
   });
   return { target, sum, repeat, left, counts };
 }
 
-function renderSide(key) {
+// One side (warp or weft): fill the repeat note and return kg per colour slot for the order.
+function sideWeights(key, metres) {
   const side = DESIGN[key];
   const { target, sum, repeat, left, counts } = breakup(side);
-  const metres = Math.max(0, Number(orderLength.value) || 0);
   const perMetre = Number(((DESIGN.width * side.set * DESIGN.constant) / 840 * side.hanks).toFixed(3));
   $(`${key}-total`).textContent = target.toLocaleString("en-IN");
+  const kg = new Map();
   if (!sum) {
     $(`${key}-repeat`).textContent = "Enter at least one thread count.";
-    $(`${key}-breakup`).innerHTML = "";
-    return 0;
+    return { kg, total: 0 };
   }
   const times = `${repeat.toLocaleString("en-IN")} full ${repeat === 1 ? "repeat" : "repeats"} of ${sum} threads`;
   $(`${key}-repeat`).textContent = left ? `${times}, then ${left} more to finish the width.` : `${times}, ending exactly at the selvedge.`;
-  const rows = [...counts]
-    .map(([name, n]) => {
-      const kg = perMetre * (n / target);
-      return `<tr><th scope="row"><span class="swatch-cell"><i style="background:${INK[name]}"></i>${name}</span></th><td class="n">${n.toLocaleString("en-IN")}</td><td class="n">${kg.toFixed(3)}</td><td class="n">${qty(kg * metres)}</td></tr>`;
-    })
-    .join("");
-  $(`${key}-breakup`).innerHTML = `${rows}<tr class="sum"><th scope="row">Total</th><td class="n">${target.toLocaleString("en-IN")}</td><td class="n">${perMetre.toFixed(3)}</td><td class="n">${qty(perMetre * metres)}</td></tr>`;
-  return perMetre * metres;
+  for (const [slot, n] of counts) kg.set(slot, perMetre * (n / target) * metres);
+  return { kg, total: perMetre * metres };
 }
 
 function drawCheck() {
-  const expand = (bands) => bands.flatMap(([name, t]) => Array(Math.min(t, 400)).fill(INK[name]));
+  const expand = (bands) => bands.flatMap(([slot, t]) => Array(Math.min(t, 400)).fill(ink(slot)[1]));
   const warp = expand(DESIGN.warp.bands);
   const weft = expand(DESIGN.weft.bands);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -276,33 +278,88 @@ function drawCheck() {
 }
 
 function renderDesign() {
-  const kg = renderSide("warp") + renderSide("weft");
-  $("order-total").textContent = qty(kg);
+  const metres = Math.max(0, Number(orderLength.value) || 0);
+  const warp = sideWeights("warp", metres);
+  const weft = sideWeights("weft", metres);
+  const slots = [...new Set([...warp.kg.keys(), ...weft.kg.keys()])];
+  const rows = slots
+    .map((slot) => {
+      const [name, hex] = ink(slot);
+      const w = warp.kg.get(slot) || 0;
+      const f = weft.kg.get(slot) || 0;
+      return `<tr><th scope="row"><span class="swatch-cell"><i style="background:${hex}"></i>${name}</span></th><td class="n">${qty(w)}</td><td class="n">${qty(f)}</td><td class="n">${qty(w + f)}</td></tr>`;
+    })
+    .join("");
+  $("breakup").innerHTML = `${rows}<tr class="sum"><th scope="row">Total</th><td class="n">${qty(warp.total)}</td><td class="n">${qty(weft.total)}</td><td class="n">${qty(warp.total + weft.total)}</td></tr>`;
+  $("len-label").textContent = metres.toLocaleString("en-IN");
+  $("order-total").textContent = qty(warp.total + weft.total);
   drawCheck();
 }
 
-["warp", "weft"].forEach((key) => {
-  const bands = DESIGN[key].bands;
-  const list = $(`${key}-order`);
-  bands.forEach(([name, t], i) => {
-    const li = document.createElement("li");
-    li.innerHTML = `<span class="chip" style="background:${INK[name]}"></span><span>${name}</span>`;
+// Thread order: one row per colour stripe, with the warp and weft counts side by side.
+const stripeRows = [];
+const threadBody = $("thread-order");
+DESIGN.warp.bands.forEach(([slot], i) => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<th scope="row"><span class="stripe"><span class="chip"></span><span class="chip-name"></span></span></th>`;
+  const inputs = ["warp", "weft"].map((key) => {
+    const td = document.createElement("td");
+    td.className = "n";
     const input = document.createElement("input");
     input.type = "number";
     input.min = "0";
     input.max = "400";
     input.inputMode = "numeric";
-    input.value = t;
-    input.setAttribute("aria-label", `${key} stripe ${i + 1}, ${name}, thread count`);
+    input.value = DESIGN[key].bands[i][1];
     input.addEventListener("input", () => {
-      bands[i][1] = Math.min(400, Math.max(0, parseInt(input.value, 10) || 0));
+      DESIGN[key].bands[i][1] = Math.min(400, Math.max(0, parseInt(input.value, 10) || 0));
       renderDesign();
     });
-    li.appendChild(input);
-    list.appendChild(li);
+    td.appendChild(input);
+    tr.appendChild(td);
+    return { key, input };
   });
+  threadBody.appendChild(tr);
+  stripeRows.push({ tr, i, slot, inputs });
 });
 orderLength.addEventListener("input", renderDesign);
+
+function paintStripes() {
+  for (const r of stripeRows) {
+    const [name, hex] = ink(r.slot);
+    r.tr.querySelector(".chip").style.background = hex;
+    r.tr.querySelector(".chip-name").textContent = name;
+    for (const { key, input } of r.inputs) {
+      input.setAttribute("aria-label", `${key === "warp" ? "Warp" : "Weft"} threads, stripe ${r.i + 1}, ${name}`);
+    }
+  }
+}
+
+// Colourway toggle: one tap recolours every stripe, the breakup and the fabric.
+const cwGroup = $("colourways");
+const cwButtons = COLOURWAYS.map((cw, k) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "cw";
+  // Short label on the button; the full colourway name for screen readers and on hover.
+  b.title = cw.name;
+  b.setAttribute("aria-label", cw.name);
+  b.innerHTML = `<span class="cw-sw" aria-hidden="true">${cw.inks.map(([, hex]) => `<i style="background:${hex}"></i>`).join("")}</span>${cw.short}`;
+  b.addEventListener("click", () => setColourway(k));
+  cwGroup.appendChild(b);
+  return b;
+});
+function setColourway(k) {
+  colourway = k;
+  cwButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(i === k)));
+  paintStripes();
+  renderDesign();
+  canvas.classList.remove("cw-swap");
+  void canvas.offsetWidth;
+  canvas.classList.add("cw-swap");
+}
+setColourway(0);
+canvas.classList.remove("cw-swap");
 
 function drawAll() {
   heroBand();
