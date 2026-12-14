@@ -34,7 +34,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261214b" />
   <script>if (!matchMedia("(prefers-reduced-motion: reduce)").matches) document.documentElement.classList.add("motion");</script>
   <script type="application/ld+json">
 {
@@ -213,6 +213,22 @@
   </script>
 </head>
 <body>
+  <!-- Stage icons, shared by the phone flow card and the phone order timeline -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="ic-enquiry" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L5 20v-4H4z"/><path d="M8 9h8M8 12h5"/></symbol>
+      <symbol id="ic-costing" viewBox="0 0 24 24"><path d="M7 4.5h10M7 8.5h10M8 4.5c4.6 0 6.6 1.4 6.6 4s-2 4-6.6 4H7.5l7 7"/></symbol>
+      <symbol id="ic-order" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16" rx="2"/><path d="M9 3.5h6v2.5H9zM8.5 10.5h7M8.5 14h7M8.5 17.5h4"/></symbol>
+      <symbol id="ic-design" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.5h16M9.5 4v16M14.5 4v16"/></symbol>
+      <symbol id="ic-dyeing" viewBox="0 0 24 24"><path d="M12 3.5s6 6.4 6 10.6a6 6 0 0 1-12 0C6 9.9 12 3.5 12 3.5z"/><path d="M9.3 14.6a2.8 2.8 0 0 0 2.7 2.6"/></symbol>
+      <symbol id="ic-warping" viewBox="0 0 24 24"><path d="M5 4.5v15M19 4.5v15M5 8h14M5 11h14M5 14h14M5 17h14"/></symbol>
+      <symbol id="ic-sizing" viewBox="0 0 24 24"><path d="M3.5 10.5h17l-2 9h-13z"/><path d="M7.5 14.5c1.5-1 3-1 4.5 0s3 1 4.5 0M12 3.5v4"/></symbol>
+      <symbol id="ic-weaving" viewBox="0 0 24 24"><path d="M3 8.5c3 0 3 3 6 3s3-3 6-3 3 3 6 3M3 15.5c3 0 3-3 6-3s3 3 6 3 3-3 6-3"/><path d="M8 4v16M16 4v16"/></symbol>
+      <symbol id="ic-washing" viewBox="0 0 24 24"><path d="M3 8.5c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2M3 13.5c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2M3 18.5c2 0 2-2 4.5-2s2.5 2 4.5 2 2-2 4.5-2 2.5 2 4.5 2"/></symbol>
+      <symbol id="ic-mending" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5M7.8 10.6l2 2 3.6-4"/></symbol>
+      <symbol id="ic-despatch" viewBox="0 0 24 24"><path d="M3.5 7.8L12 4l8.5 3.8v8.6L12 20.2l-8.5-3.8z"/><path d="M3.5 7.8L12 11.6l8.5-3.8M12 11.6v8.6M7.7 5.9l8.5 3.8"/></symbol>
+    </defs>
+  </svg>
   <canvas id="scene" aria-hidden="true"></canvas>
   <div class="progress" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
@@ -235,41 +251,47 @@
   </header>
 
   <main id="main">
-    <!-- INTRO (act 1: threads weave into cloth in 3D) -->
-    <section class="intro" id="top" data-pin="intro">
-      <div class="intro-pin">
-        <div class="wrap intro-grid">
-          <div class="intro-copy">
-            <h1><span class="eyebrow">Textile ERP for every textile business</span>From enquiry to despatch. <span class="mark">One thread.</span></h1>
-            <p class="lede">Texel is a textile ERP that runs a fabric order from the buyer's enquiry to the last bale despatched. Cost the cloth, plan the design, send yarn to the dyer and record every bale, all under one order, with your yarn prices and quote history kept in one place instead of scattered Excel files.</p>
-            <div class="cta-row">
-              <a class="btn btn-navy" href="#contact">Book a demo</a>
-              <a class="btn btn-line" href="#erp">See the order flow</a>
+    <!-- HERO: the order in one thread, with a live costing sample -->
+    <section class="hero" id="top">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <!-- Phones: one order moving through its stages (no 3D) -->
+          <div class="flowcard" aria-hidden="true">
+            <div class="fc-head"><span>Order 2417 · 12,000 m</span><span class="fc-live">Live</span></div>
+            <div class="fc-track" style="--p:0">
+              <ol>
+                <li><span class="fc-node"><svg><use href="#ic-enquiry"/></svg></span>Enquiry</li>
+                <li><span class="fc-node"><svg><use href="#ic-costing"/></svg></span>Costing</li>
+                <li><span class="fc-node"><svg><use href="#ic-design"/></svg></span>Design</li>
+                <li><span class="fc-node"><svg><use href="#ic-dyeing"/></svg></span>Dyeing</li>
+                <li><span class="fc-node"><svg><use href="#ic-despatch"/></svg></span>Despatch</li>
+              </ol>
+              <i class="fc-shuttle"></i>
+            </div>
+            <div class="fc-caps">
+              <p class="on"><b>Buyer request logged</b>Fabric photo and colours in. The order is created.</p>
+              <p><b>Cloth priced</b>Warp and weft weights at today's yarn rates.</p>
+              <p><b>Design report ready</b>Thread order, preview and yarn weight per colour.</p>
+              <p><b>Yarn at the dyer</b>Grey yarn out, dyed yarn back, loss checked.</p>
+              <p><b>2,100 m despatched</b>Bales per colour, with the balance metres.</p>
             </div>
           </div>
-        </div>
-        <p class="scroll-cue" aria-hidden="true"><span></span>Scroll to weave</p>
-      </div>
-    </section>
-
-    <!-- COSTING (act 2: live costing sample) -->
-    <section class="hero" id="costing">
-      <div class="wrap hero-grid">
-        <div class="hero-copy" data-reveal>
-          <h2><span class="eyebrow">Fabric costing, live</span>Cost every fabric. <span class="mark">Keep every quote.</span></h2>
-          <p class="lede">Texel holds your yarn prices, works out warp and weft weight, and remembers what you quoted, even after the market moves. Move the yarn price and watch the quote change, while the saved version stays on record.</p>
+          <h1><span class="eyebrow">Textile ERP for every textile business</span>From enquiry to despatch. <span class="mark">One thread.</span></h1>
+          <p class="lede">Texel is a textile ERP that runs a fabric order from the buyer's enquiry to the last bale despatched. Cost the cloth at today's yarn rates, plan the design, send yarn to the dyer and record every bale, all under one order. Every quote stays on record, even after the market moves, instead of in scattered Excel files.</p>
           <div class="cta-row">
             <a class="btn btn-navy" href="#contact">Book a demo</a>
-            <a class="btn btn-line" href="tel:+919361055656">Call +91 93610 55656</a>
+            <a class="btn btn-line" href="#erp">See the order flow</a>
           </div>
+          <p class="hero-call">Prefer to talk? Call <a href="tel:+919361055656">+91 93610 55656</a></p>
         </div>
 
         <!-- Live demo: same formula as the product -->
-        <aside class="sheet demo" aria-label="Interactive costing sample" data-reveal="right">
+        <aside class="sheet demo" id="costing" aria-label="Interactive fabric costing sample">
           <div class="demo-head">
             <div>
+              <p class="demo-kicker">Fabric costing, live</p>
               <p class="demo-title">58″ cotton shirting</p>
-              <p>Sample costing. Move the yarn price.</p>
+              <p>Move the yarn price and watch the quote change.</p>
             </div>
             <span class="tag">Sample figures</span>
           </div>
@@ -289,9 +311,9 @@
             <tbody>
               <tr><th scope="row">Warp 60s</th><td class="n hide-xs">Reed 96</td><td class="n" id="w-weight"></td><td class="n" id="w-rate"></td><td class="n" id="w-cost"></td></tr>
               <tr><th scope="row">Weft 40s</th><td class="n hide-xs">Pick 72</td><td class="n" id="f-weight"></td><td class="n" id="f-rate"></td><td class="n" id="f-cost"></td></tr>
-              <tr class="sub"><th scope="row" colspan="2" class="span-xs">Weaving, washing, mending, transport</th><td class="n hide-xs"></td><td class="n hide-xs"></td><td class="n" id="extras"></td></tr>
-              <tr class="sub"><th scope="row" colspan="2" class="span-xs">Profit 15%</th><td class="n hide-xs"></td><td class="n hide-xs"></td><td class="n" id="profit"></td></tr>
-              <tr class="sub"><th scope="row" colspan="2" class="span-xs">GST 5%</th><td class="n hide-xs"></td><td class="n hide-xs"></td><td class="n" id="gst"></td></tr>
+              <tr class="sub"><th scope="row" colspan="2" class="span-xs">Weaving, washing, mending, transport</th><td class="n hide-xs"></td><td class="n"></td><td class="n" id="extras"></td></tr>
+              <tr class="sub"><th scope="row" colspan="2" class="span-xs">Profit 15%</th><td class="n hide-xs"></td><td class="n"></td><td class="n" id="profit"></td></tr>
+              <tr class="sub"><th scope="row" colspan="2" class="span-xs">GST 5%</th><td class="n hide-xs"></td><td class="n"></td><td class="n" id="gst"></td></tr>
             </tbody>
           </table>
 
@@ -342,17 +364,17 @@
                 <li>Despatch</li>
               </ol>
               <ol class="flow story-stages">
-              <li class="story-stage" data-i="0"><span class="stage">01 Enquiry</span><h3>Buyer request</h3><p>Log the buyer, fabric photo and colours. The order is created for you.</p></li>
-              <li class="story-stage" data-i="1"><span class="stage">02 Costing</span><h3>Price the cloth</h3><p>Production, mill or development costing, with warp and weft weights, reviewed before it goes out.</p></li>
-              <li class="story-stage" data-i="2"><span class="stage">03 Order</span><h3>Order costing</h3><p>Split by colour with real metres, priced at the yarn rates on the order date.</p></li>
-              <li class="story-stage" data-i="3"><span class="stage">04 Design</span><h3>Design report</h3><p>Warp and weft thread order, fabric preview and colour-wise yarn weight.</p></li>
-              <li class="story-stage" data-i="4"><span class="stage">05 Dyeing</span><h3>Yarn dyeing</h3><p>Grey yarn out to the dyer, dyed yarn back, with loss and shortage checked.</p></li>
-              <li class="story-stage is-soon" data-i="5"><span class="stage">06 Warping <em>Soon</em></span><h3>Warping</h3><p>Beams made from the dyed yarn, with ends and metres on each beam.</p></li>
-              <li class="story-stage is-soon" data-i="6"><span class="stage">07 Sizing <em>Soon</em></span><h3>Sizing</h3><p>Size the warp beam, with the size mix, beam weight and metres sized.</p></li>
-              <li class="story-stage is-soon" data-i="7"><span class="stage">08 Weaving <em>Soon</em></span><h3>Weaving</h3><p>Metres woven on each loom and shift, set against the order length.</p></li>
-              <li class="story-stage is-soon" data-i="8"><span class="stage">09 Washing <em>Soon</em></span><h3>Washing</h3><p>Cloth out for washing and finishing, with metres sent, metres back and shrinkage.</p></li>
-              <li class="story-stage is-soon" data-i="9"><span class="stage">10 Mending <em>Soon</em></span><h3>Mending</h3><p>Checking and mending piece by piece, with faults found and fresh and second metres.</p></li>
-              <li class="story-stage" data-i="10"><span class="stage">11 Despatch</span><h3>Despatch register</h3><p>Bales and courier pieces per colour, balance metres, closes when full.</p></li>
+              <li class="story-stage" data-i="0"><span class="st-node" aria-hidden="true"><svg><use href="#ic-enquiry"/></svg></span><span class="stage">01 Enquiry</span><h3>Buyer request</h3><p>Log the buyer, fabric photo and colours. The order is created for you.</p></li>
+              <li class="story-stage" data-i="1"><span class="st-node" aria-hidden="true"><svg><use href="#ic-costing"/></svg></span><span class="stage">02 Costing</span><h3>Price the cloth</h3><p>Production, mill or development costing, with warp and weft weights, reviewed before it goes out.</p></li>
+              <li class="story-stage" data-i="2"><span class="st-node" aria-hidden="true"><svg><use href="#ic-order"/></svg></span><span class="stage">03 Order</span><h3>Order costing</h3><p>Split by colour with real metres, priced at the yarn rates on the order date.</p></li>
+              <li class="story-stage" data-i="3"><span class="st-node" aria-hidden="true"><svg><use href="#ic-design"/></svg></span><span class="stage">04 Design</span><h3>Design report</h3><p>Warp and weft thread order, fabric preview and colour-wise yarn weight.</p></li>
+              <li class="story-stage" data-i="4"><span class="st-node" aria-hidden="true"><svg><use href="#ic-dyeing"/></svg></span><span class="stage">05 Dyeing</span><h3>Yarn dyeing</h3><p>Grey yarn out to the dyer, dyed yarn back, with loss and shortage checked.</p></li>
+              <li class="story-stage is-soon" data-i="5"><span class="st-node" aria-hidden="true"><svg><use href="#ic-warping"/></svg></span><span class="stage">06 Warping <em>Soon</em></span><h3>Warping</h3><p>Beams made from the dyed yarn, with ends and metres on each beam.</p></li>
+              <li class="story-stage is-soon" data-i="6"><span class="st-node" aria-hidden="true"><svg><use href="#ic-sizing"/></svg></span><span class="stage">07 Sizing <em>Soon</em></span><h3>Sizing</h3><p>Size the warp beam, with the size mix, beam weight and metres sized.</p></li>
+              <li class="story-stage is-soon" data-i="7"><span class="st-node" aria-hidden="true"><svg><use href="#ic-weaving"/></svg></span><span class="stage">08 Weaving <em>Soon</em></span><h3>Weaving</h3><p>Metres woven on each loom and shift, set against the order length.</p></li>
+              <li class="story-stage is-soon" data-i="8"><span class="st-node" aria-hidden="true"><svg><use href="#ic-washing"/></svg></span><span class="stage">09 Washing <em>Soon</em></span><h3>Washing</h3><p>Cloth out for washing and finishing, with metres sent, metres back and shrinkage.</p></li>
+              <li class="story-stage is-soon" data-i="9"><span class="st-node" aria-hidden="true"><svg><use href="#ic-mending"/></svg></span><span class="stage">10 Mending <em>Soon</em></span><h3>Mending</h3><p>Checking and mending piece by piece, with faults found and fresh and second metres.</p></li>
+              <li class="story-stage" data-i="10"><span class="st-node" aria-hidden="true"><svg><use href="#ic-despatch"/></svg></span><span class="stage">11 Despatch</span><h3>Despatch register</h3><p>Bales and courier pieces per colour, balance metres, closes when full.</p></li>
               </ol>
             </div>
             <div class="story-visual" aria-hidden="true"><span class="story-count"></span></div>
@@ -569,25 +591,25 @@
 
         <div class="sheet designer" data-reveal="lid">
           <div class="d-col">
-            <h3>Warp order</h3>
-            <p class="d-spec">60s, reed 96, <span id="warp-total"></span> threads across</p>
-            <ol class="order" id="warp-order"></ol>
-            <p class="d-repeat" id="warp-repeat"></p>
-            <table class="calc breakup">
-              <caption class="sr">Warp weight breakup by colour</caption>
-              <thead><tr><th scope="col">Colour</th><th scope="col" class="n">Threads</th><th scope="col" class="n">kg / m</th><th scope="col" class="n">Order kg</th></tr></thead>
-              <tbody id="warp-breakup"></tbody>
+            <h3>Thread order</h3>
+            <div class="d-specs">
+              <p><b>Warp</b> 60s, reed 96, <span id="warp-total"></span> threads</p>
+              <p><b>Weft</b> 40s, pick 72, <span id="weft-total"></span> threads</p>
+            </div>
+            <table class="threads">
+              <caption class="sr">Warp and weft thread counts for each colour stripe</caption>
+              <thead><tr><th scope="col">Colour</th><th scope="col" class="n">Warp</th><th scope="col" class="n">Weft</th></tr></thead>
+              <tbody id="thread-order"></tbody>
             </table>
-          </div>
-          <div class="d-col">
-            <h3>Weft order</h3>
-            <p class="d-spec">40s, pick 72, <span id="weft-total"></span> threads across</p>
-            <ol class="order" id="weft-order"></ol>
-            <p class="d-repeat" id="weft-repeat"></p>
+            <ul class="d-repeats">
+              <li><b>Warp</b> <span id="warp-repeat"></span></li>
+              <li><b>Weft</b> <span id="weft-repeat"></span></li>
+            </ul>
+            <p class="d-sub">Yarn for the order, <span id="len-label"></span> m</p>
             <table class="calc breakup">
-              <caption class="sr">Weft weight breakup by colour</caption>
-              <thead><tr><th scope="col">Colour</th><th scope="col" class="n">Threads</th><th scope="col" class="n">kg / m</th><th scope="col" class="n">Order kg</th></tr></thead>
-              <tbody id="weft-breakup"></tbody>
+              <caption class="sr">Yarn weight for the order by colour</caption>
+              <thead><tr><th scope="col">Colour</th><th scope="col" class="n">Warp kg</th><th scope="col" class="n">Weft kg</th><th scope="col" class="n">Total kg</th></tr></thead>
+              <tbody id="breakup"></tbody>
             </table>
           </div>
           <div class="d-preview">
@@ -595,6 +617,8 @@
               <h3>Generated design</h3>
               <span class="tag">Sample figures</span>
             </div>
+            <p class="cw-label" id="cw-label">Colourway</p>
+            <div class="colourways" id="colourways" role="group" aria-labelledby="cw-label"></div>
             <canvas id="check" role="img" aria-label="Woven check pattern generated from the warp and weft thread order"></canvas>
             <label class="d-length" for="order-length">
               <span>Order length (m)</span>
@@ -722,7 +746,7 @@
     </div>
   </footer>
 
-  <script src="script.js"></script>
-  <script type="module" src="motion.js"></script>
+  <script src="script.js?v=20261214b"></script>
+  <script type="module" src="motion.js?v=20261214b"></script>
 </body>
 </html>

@@ -1,6 +1,8 @@
 // Scroll engine for the landing page: one requestAnimationFrame loop that scrubs every
 // animation from the scroll position (Apple-style), plus the 3D scene for the intro and
-// the order story. Without JS, or with reduced motion, the page is a normal static page.
+// the order story on wide screens. Phones (under 860px) get no WebGL: a small looping flow
+// card in the intro and an order timeline that fills as you scroll.
+// Without JS, or with reduced motion, the page is a normal static page.
 
 const root = document.documentElement;
 const motion = root.classList.contains("motion");
@@ -64,6 +66,8 @@ function start() {
   let vh = innerHeight;
   let reveals = [];
   let depths = [];
+  let stageCenters = [];
+  let storyMode = null;
   const pins = {};
 
   function measure() {
@@ -73,7 +77,9 @@ function start() {
     for (const [k, el] of Object.entries({ intro: introEl, story: storyEl, statement: statementEl })) {
       if (el) pins[k] = { top: absTop(el), h: el.offsetHeight };
     }
-    state.anchors = anchors();
+    // Phone timeline: the centre of each stage's icon (44px circle at the top of the stage).
+    stageCenters = stageEls.map((el) => absTop(el) + 22);
+    state.anchors = state.mobile ? {} : anchors();
     dirty = true;
   }
 
@@ -151,8 +157,8 @@ function start() {
       }
     }
 
-    // Parallax depth layers.
-    for (const d of depths) {
+    // Parallax depth layers (wide screens only; on a phone the cards would overlap).
+    if (!state.mobile) for (const d of depths) {
       const off = (d.top + d.h / 2 - (y + vh / 2)) * d.depth;
       const px = clamp(off, -120, 120).toFixed(1);
       if (px !== d.last) {
@@ -161,8 +167,41 @@ function start() {
       }
     }
 
-    // Act 3: the order story. One stage per stretch of scroll.
-    if (pins.story) {
+    // Act 3 on phones: a timeline. Each stage lights up as it reaches 60% down the
+    // screen, and the line to the next stage fills with the scroll.
+    if (pins.story && state.mobile) {
+      if (storyMode !== "m") {
+        storyMode = "m";
+        stageEls.forEach((el) => {
+          el.style.opacity = el.style.transform = el.style.visibility = "";
+          el._f = null;
+        });
+      }
+      const read = y + vh * 0.6;
+      let active = -1;
+      stageCenters.forEach((c, i) => {
+        if (read >= c) active = i;
+      });
+      stageEls.forEach((el, i) => {
+        el.classList.toggle("on", i === active);
+        el.classList.toggle("done", i < active);
+        if (i < N - 1) {
+          const f = clamp((read - stageCenters[i]) / Math.max(1, stageCenters[i + 1] - stageCenters[i])).toFixed(3);
+          if (f !== el._f) {
+            el.style.setProperty("--f", f);
+            el._f = f;
+          }
+        }
+      });
+    } else if (pins.story) {
+      // Act 3 on wide screens: the pinned order story. One stage per stretch of scroll.
+      if (storyMode !== "d") {
+        storyMode = "d";
+        stageEls.forEach((el) => {
+          el.classList.remove("on", "done");
+          el.style.removeProperty("--f");
+        });
+      }
       const q = pinProgress(pins.story, y);
       const s = clamp((q - 0.02) / 0.96) * (N - 1);
       state.story = s;
@@ -184,7 +223,10 @@ function start() {
 
     // Statement: words light up in order.
     if (pins.statement && words.length) {
-      const p = pinProgress(pins.statement, y);
+      // Phones: not pinned, so lit from when it enters at 80% down to when its end reaches 55%.
+      const p = state.mobile
+        ? clamp((y + vh * 0.8 - pins.statement.top) / (pins.statement.h + vh * 0.25))
+        : pinProgress(pins.statement, y);
       const lit = p * 1.25 * (words.length + 2) - 1;
       words.forEach((w, i) => {
         const o = 0.14 + 0.86 * clamp(lit - i);
@@ -193,19 +235,21 @@ function start() {
       });
     }
 
-    // Which 3D act is on screen.
+    // Which 3D act is on screen (none on phones).
     state.introShift = 0;
+    state.shift = 0;
+    if (state.mobile) {
+      state.introVis = 0;
+      state.storyVis = 0;
+      return;
+    }
     if (pins.intro) {
       const local = y - pins.intro.top;
-      if (state.mobile) {
-        state.introVis = local < pins.intro.h ? 1 : 0;
-        state.introShift = -local;
-      } else {
-        state.introVis = 1 - smooth(pins.intro.h - vh * 1.25, pins.intro.h - vh * 0.6, local);
-      }
+      state.introVis = 1 - smooth(pins.intro.h - vh * 1.25, pins.intro.h - vh * 0.6, local);
+    } else {
+      state.introVis = 0; // no 3D intro act on this page: the hero has the costing sample
     }
     // The story's 3D slides in and out with its pinned block instead of fading.
-    state.shift = 0;
     if (pins.story) {
       const { top, h } = pins.story;
       const end = top + h - vh;
@@ -249,12 +293,24 @@ function start() {
   }
 
   let lastW = innerWidth, lastH = innerHeight;
+  let settle = 0;
   const onResize = () => {
+    const widthChanged = innerWidth !== lastW;
     lastW = innerWidth;
     lastH = innerHeight;
+    // On phones the address bar shows and hides while scrolling, which changes only the
+    // height. Don't re-measure every frame of that; once it settles is enough.
+    if (state.mobile && !widthChanged) {
+      vh = innerHeight;
+      dirty = true;
+      clearTimeout(settle);
+      settle = setTimeout(measure, 200);
+      return;
+    }
     state.mobile = innerWidth < 860;
     measure();
     if (scene) scene.resize();
+    loadScene();
   };
   addEventListener("resize", onResize);
   addEventListener("load", measure);
@@ -265,10 +321,14 @@ function start() {
   state.mobile = innerWidth < 860;
   measure();
   requestAnimationFrame(frame);
+  flowCard();
 
-  // The 3D scene loads after first paint. If WebGL or the module is unavailable the
-  // page keeps all its scroll animations and shows a stage number instead.
-  if (canvas) {
+  // The 3D scene loads after first paint, on wide screens only. If WebGL or the module is
+  // unavailable the page keeps all its scroll animations and shows a stage number instead.
+  let sceneLoading = false;
+  function loadScene() {
+    if (sceneLoading || state.mobile || !canvas) return;
+    sceneLoading = true;
     import("./scene3d.js")
       .then((m) => {
         scene = m.createScene(canvas, state);
@@ -276,5 +336,59 @@ function start() {
         dirty = true;
       })
       .catch(() => root.classList.add("no-webgl"));
+  }
+  loadScene();
+
+  // Phone intro card: one order steps through its stages on a loop, only while on screen.
+  function flowCard() {
+    const card = $(".flowcard");
+    const track = card && $(".fc-track", card);
+    if (!track) return;
+    const nodes = $$("li", track);
+    const caps = $$(".fc-caps p", card);
+    const last = nodes.length - 1;
+    let step = 0, timer = 0, visible = false;
+    const show = (k) => {
+      step = k;
+      track.style.setProperty("--p", (k / last).toFixed(3));
+      nodes.forEach((n, i) => {
+        n.classList.toggle("on", i === k);
+        n.classList.toggle("done", i < k);
+      });
+      caps.forEach((c, i) => c.classList.toggle("on", i === k));
+    };
+    const wait = () => (step === last ? 3200 : 2200);
+    const tick = () => {
+      timer = 0;
+      if (!visible || document.hidden) return;
+      if (step === last) {
+        // Back to the start without the line running backwards.
+        card.classList.add("fc-reset");
+        show(0);
+        void card.offsetWidth;
+        card.classList.remove("fc-reset");
+      } else {
+        show(step + 1);
+      }
+      timer = setTimeout(tick, wait());
+    };
+    const run = () => {
+      if (!timer && visible && !document.hidden) timer = setTimeout(tick, wait());
+    };
+    show(0);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([e]) => {
+        visible = e.isIntersecting;
+        if (visible) run();
+        else {
+          clearTimeout(timer);
+          timer = 0;
+        }
+      }).observe(card);
+    } else {
+      visible = true;
+      run();
+    }
+    document.addEventListener("visibilitychange", run);
   }
 }
