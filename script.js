@@ -83,6 +83,109 @@ recalc.addEventListener("click", () => {
 renderVersions();
 render();
 
+// AI agent preview: scripted samples (nothing is sent anywhere). "ask" mirrors the read-only
+// lookups that are built; costing and despatch show the planned voice entry.
+// The sentence types out, the fields fill, and the visitor presses the button, as in the product plan.
+function agentPreview() {
+  const AGENTS = {
+    ask: {
+      title: "Order lookup", source: "You ask", text: "Is order 2417 despatched?",
+      fields: [["Order", "2417, Buyer A"], ["Despatch register", "Open"], ["Ordered", "12,000 m"], ["Sent so far", "2,100 m"], ["Last despatch", "18 Dec 2026"]],
+      button: "Ask another question", ready: "Read from your own records. Nothing is changed.", next: "reviews",
+    },
+    reviews: {
+      tab: "ask", title: "Pending reviews", source: "You ask", text: "Which costings are waiting for review?",
+      fields: [["In review", "4 costings"], ["2418, production", "22 Dec"], ["2421, order", "22 Dec"], ["2409, order", "21 Dec"], ["2398, production", "19 Dec"]],
+      button: "Ask another question", ready: "Read from your own records. Nothing is changed.", next: "ask",
+    },
+    costing: {
+      title: "New order costing", source: "You say", voice: true,
+      text: "Design 2417, width 58, reed 96, pick 72. Warp 60s, weft 40s.",
+      fields: [["Design", "2417"], ["Width", "58\u2033"], ["Reed / pick", "96 / 72"], ["Warp / weft", "60s / 40s"], ["Price per metre", `\u20b9${money(cost(420).total)}`]],
+      button: "Save costing", ready: "The agent fills the fields. Only you can save.",
+      saved: "Saved by you, with the same checks as a typed costing.",
+    },
+    despatch: {
+      title: "New despatch entry", source: "You say, in Tamil and English", voice: true, lang: "ta",
+      text: "Design 2417, bale number 569, navy blue, 120 metre சேருங்க. Transport by lorry.",
+      fields: [["Design", "2417"], ["Bale number", "569"], ["Colour", "Navy blue"], ["Metres", "120 m"], ["Transport", "Lorry"]],
+      button: "Save despatch", ready: "Check the bale against the lorry, then save.",
+      saved: "Saved by you. The despatch register is up to date.",
+    },
+  };
+  const tabs = [...document.querySelectorAll(".ai-tab")];
+  const text = $("ai-text"), fields = $("ai-fields"), mic = $("ai-mic"), save = $("ai-save"), hint = $("ai-note");
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let current = "ask";
+  let timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+
+  function show(name, animate) {
+    timers.forEach(clearTimeout);
+    timers = [];
+    current = name;
+    const a = AGENTS[name];
+    tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.agent === (a.tab || name))));
+    $("ai-title").textContent = a.title;
+    $("ai-source").textContent = a.source;
+    text.lang = a.lang || "en";
+    save.textContent = a.button;
+    fields.classList.remove("saved");
+    fields.innerHTML = a.fields.map(([k]) => `<div class="empty"><dt>${k}</dt><dd>\u2013</dd></div>`).join("");
+    const rows = [...fields.children];
+    const fill = (i) => {
+      rows[i].classList.remove("empty");
+      rows[i].lastElementChild.textContent = a.fields[i][1];
+    };
+    const ready = () => {
+      mic.classList.remove("on");
+      save.disabled = false;
+      hint.textContent = a.ready;
+    };
+    if (!animate || still.matches) {
+      text.textContent = a.text;
+      rows.forEach((_, i) => fill(i));
+      ready();
+      return;
+    }
+    save.disabled = true;
+    hint.textContent = a.voice ? "Listening\u2026" : "Looking it up\u2026";
+    mic.classList.add("on");
+    text.textContent = "";
+    const words = a.text.split(" ");
+    words.forEach((_, i) => later(() => { text.textContent = words.slice(0, i + 1).join(" "); }, 250 + i * 170));
+    const spoken = 250 + words.length * 170;
+    rows.forEach((_, i) => later(() => fill(i), spoken + 250 + i * 320));
+    later(ready, spoken + 250 + rows.length * 320);
+  }
+
+  tabs.forEach((t) => t.addEventListener("click", () => {
+    show(t.dataset.agent, true);
+    // Stacked layout: the preview sits below the list, so bring it into view.
+    if (innerWidth <= 980) document.querySelector(".ai-demo").scrollIntoView({ block: "start", behavior: still.matches ? "auto" : "smooth" });
+  }));
+  $("ai-replay").addEventListener("click", () => show(current, true));
+  save.addEventListener("click", () => {
+    const a = AGENTS[current];
+    if (a.next) return show(a.next, true);
+    save.disabled = true;
+    fields.classList.add("saved");
+    hint.textContent = a.saved;
+  });
+
+  // Play once when the preview first comes into view, unless the visitor already used it.
+  show("ask", false);
+  if (!still.matches && "IntersectionObserver" in window) {
+    const seen = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      seen.disconnect();
+      if (current === "ask") show("ask", true);
+    }, { threshold: 0.6 });
+    seen.observe(document.querySelector(".ai-demo"));
+  }
+}
+agentPreview();
+
 // Copy email, for visitors without a mail app. Falls back where the
 // clipboard API is unavailable.
 const copyEmail = $("copy-email");
